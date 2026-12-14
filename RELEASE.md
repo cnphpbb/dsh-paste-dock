@@ -2,6 +2,17 @@
 
 > 发版走 `npm run release`(自动控版本号/构建/测试/pack 核对 → PR → 合并后打 tag → OIDC publish,`next` 观察后人工转 `latest`)。
 
+## 0.2.9 — `latest` 人工转正(0.3.0 线启动失败修复)
+
+> 0.2.8 修的是 0.3.0 线上的启动崩溃,但当时只发了 `next` 与 `dsh-0.2.1-rc.*` 线标签,`latest` 仍停在 **0.2.7**——那正是会炸的版本,装 `latest` 的人升级到 0.3.0 后插件直接不激活。本次转正把 `latest` 推到 0.2.9。
+
+- **坏版现象**:0.2.7 的 `apply()` 末尾自检 `ctx.tools.get('save_paste')` 无守卫。0.3.0 线组合了 native + PTC 两个 registry,读取要经 `selectRoot()`;未选定 root 时抛 `ToolRegistryUnavailableError`,宿主报 `dsh: warning: 1 entry did not activate`。
+- **修法**(0.2.8,commit `544ebb8`):自检改三态守卫 `yes | no | unknown`,未就绪时报告 `unknown` 而不是让插件卸载。工具注册本身不受影响——`ctx.tools.register()` 写 scope layer,`setRoot()` 时 root 会 `include` 这些注册。
+- **真机证据**(0.3.0-rc.1 保留场,`_host-farm/cells/0.3.0-rc.1`):`smoke.json` → `verdict: ok`、`shape: A-fixed`、HTTP 303、`signatures: []`;`smoke.log:2` → `[dsh-paste-dock] host ready … listed=unknown (minChars=500, maxBytes=1048576)`。
+- **转正**(2026-12-14):`npm dist-tag add dsh-paste-dock@0.2.9 latest --registry https://registry.npmjs.org/`;随后 registry doc 端点三次带 cache-buster 核读 `latest=0.2.9`。转正前已核对 registry tarball:0.2.9 的 `dist/index.js` 确含该守卫。
+- **回滚**:`npm dist-tag add dsh-paste-dock@0.2.7 latest --registry https://registry.npmjs.org/`(dist-tag 可任意重指,不消耗版本)。
+- 回归断言:`tests/release.test.ts` 的 `V16 · 0.2.8 — the boot probe never takes activation down (0.3 registry)`,把守卫改回无 try/catch 时必须红。
+
 ## 0.2.5 / 0.2.6 — `latest` 人工转正(issue #3 修复线)
 
 > 0.2.5 是 issue #3(6.6 MB 粘贴导致内存持续增长)的修复版:超限粘贴不再整段回填 composer、`maxBytes` 进客户端双层模型;0.2.6 在其上加 `maxBytes` 的 K/M 单位输入。两版 2026-12-04 先发 `next`,`latest` 当时仍停在 0.2.4——报告人装到的是旧版,所以「修了还复现」属预期。

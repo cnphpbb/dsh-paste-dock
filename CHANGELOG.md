@@ -7,6 +7,7 @@
 - dist/client.js 重建：星标页脚 ver.textContent 由 v0.2.7 推进到 v0.2.9（CI 的 git diff --exit-code -- dist 因此不再红）。
 - 源码与声明面与 0.2.8 一致。
 - 验证：npm run build 后 git diff dist 与提交一致；version-guard --check 退 0。
+- **`latest` 已人工转正为 0.2.9**（2026-12-14，`npm dist-tag add dsh-paste-dock@0.2.9 latest`）：0.2.7 在 dsh 0.3.0 线上启动自检即抛 `ToolRegistryUnavailableError`（宿主报 `1 entry did not activate`），不得再作 `latest`；回滚为 `npm dist-tag add dsh-paste-dock@0.2.7 latest`。
 
 ## 0.2.8 (2026-12-13)
 

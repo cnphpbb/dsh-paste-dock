@@ -2819,3 +2819,37 @@ describe('V15 · 0.2.6 — the byte limit accepts K/M units', () => {
     assert.match(en, /Currently \{p1\} \(\{p2\} bytes\)/, 'effective value line translated')
   })
 })
+
+// 0.3.0-rc.1 composes MORE THAN ONE tool registry (native + PTC), and reading the tools
+// service then goes through selectRoot(): until a root registry is selected, ctx.tools.get
+// throws ToolRegistryUnavailableError. The boot-time self-check used to be unguarded, so the
+// plugin failed to activate on that line ("1 entry did not activate"). Registering the tool
+// is unaffected — registrations live in the scope layers and setRoot() includes them — so
+// the probe must stay a probe, never a fatal step.
+describe('V16 · 0.2.8 — the boot probe never takes activation down (0.3 registry)', () => {
+  const readHost = () => readFileSync(join(PKG_ROOT, 'src', 'index.ts'), 'utf8')
+
+  test('the self-check reports unknown instead of letting the registry throw', () => {
+    const src = readHost()
+    const start = src.indexOf("let listed: 'yes' | 'no' | 'unknown'")
+    assert.ok(start > 0, 'the three-state probe must exist')
+    const block = src.slice(start)
+    assert.match(block, /try \{/, 'the probe is guarded')
+    assert.match(block, /ctx\.tools\.get\('save_paste'\)/, 'it still verifies the registration')
+    assert.match(block, /catch \{/, 'a composition without a selected root is swallowed')
+    assert.match(block, /listed = 'unknown'/, 'reported as unknown, never as a failure')
+  })
+
+  test('the declaration face keeps the 0.1 floor and accepts the 0.3 line', () => {
+    const pkg = JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as {
+      engines: { dsh: string }
+      peerDependencies: Record<string, string>
+    }
+    assert.equal(pkg.engines.dsh, '>=0.1.0-rc.2 <0.4.0-0', 'the upper bound must cover 0.3.x')
+    assert.equal(
+      pkg.peerDependencies['@deepseek-ai/dsh-tools'],
+      '>=0.1.0-rc.2 <0.4.0-0',
+      'the peer range the loader also reads',
+    )
+  })
+})
