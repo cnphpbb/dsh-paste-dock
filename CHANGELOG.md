@@ -1,13 +1,13 @@
 # Changelog
 
-## 0.2.11-rc.1 (2026-12-14)
+## 0.2.11 (2026-12-14)
 
-**重打 0.2.11-rc.1：0.2.8 的 tag CI 止于产物一致性，dist 里的星标页脚版本没重建。**
+**重打 0.2.11：0.2.8 的 tag CI 止于产物一致性，dist 里的星标页脚版本没重建。**
 
-- dist/client.js 重建：星标页脚 ver.textContent 由 v0.2.7 推进到 v0.2.11-rc.1（CI 的 git diff --exit-code -- dist 因此不再红）。
+- dist/client.js 重建：星标页脚 ver.textContent 由 v0.2.7 推进到 v0.2.11（CI 的 git diff --exit-code -- dist 因此不再红）。
 - 源码与声明面与 0.2.8 一致。
 - 验证：npm run build 后 git diff dist 与提交一致；version-guard --check 退 0。
-- **`latest` 已人工转正为 0.2.11-rc.1**（2026-12-14，`npm dist-tag add dsh-paste-dock@0.2.11-rc.1 latest`）：0.2.7 在 dsh 0.3.0 线上启动自检即抛 `ToolRegistryUnavailableError`（宿主报 `1 entry did not activate`），不得再作 `latest`；回滚为 `npm dist-tag add dsh-paste-dock@0.2.7 latest`。
+- **`latest` 已人工转正为 0.2.11**（2026-12-14，`npm dist-tag add dsh-paste-dock@0.2.11 latest`）：0.2.7 在 dsh 0.3.0 线上启动自检即抛 `ToolRegistryUnavailableError`（宿主报 `1 entry did not activate`），不得再作 `latest`；回滚为 `npm dist-tag add dsh-paste-dock@0.2.7 latest`。
 
 ## 0.2.8 (2026-12-13)
 
