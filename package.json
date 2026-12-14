@@ -40,7 +40,8 @@
     "cordis.patch.yml",
     "README.md",
     "README.pt.md",
-    "locale"
+    "locale",
+    "bdd"
   ],
   "dsh": {
     "bundle": {
@@ -60,7 +61,7 @@
     "build:all": "tsc -p tsconfig.json && tsdown",
     "release": "node scripts/release.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.tools.json",
-    "test": "node --test tests/release.test.ts",
+    "test": "node --test tests/release.test.ts && node scripts/check-bdd-anchors.mjs",
     "lint": "eslint eslint.config.js",
     "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\" \"tools/**/*.ts\" \"smoke.ts\" \"test/**/*.ts\" \"tests/**/*.ts\" \"tsdown.config.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.ts\" \"tools/**/*.ts\" \"smoke.ts\" \"test/**/*.ts\" \"tests/**/*.ts\" \"tsdown.config.ts\"",
@@ -68,7 +69,10 @@
     "privacy": "node tools/privacy-scan.ts",
     "check:version": "node scripts/star-version.mjs --check",
     "prebuild": "node scripts/star-version.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "bdd:gen": "node scripts/gen-bdd-shadow.mjs --write",
+    "bdd:check": "node scripts/gen-bdd-shadow.mjs --check",
+    "test:shadow": "node scripts/test-shadow.mjs --check"
   },
   "dependencies": {
     "zod": "^4.4.3"
