@@ -1,3 +1,11 @@
+## 0.2.28-rc.1 (2026-12-24)
+
+**适配 DSH 0.4.0-alpha.1 的 v3 workspace 注册表；宿主声明上界抬到 `<0.5.0-0`。**
+
+- `registeredWorkspaces` 将注册表中 v3 的 `defaultEnvironmentId` 解析为 environments 主目录后继续走原有 resolve/guard/拒绝逻辑；解析失败项过滤；legacy `workspace.path` 行为不变。
+- `engines.dsh` 与 `@deepseek-ai/dsh-*` peer 上界同步为 `<0.5.0-0`；新增 v3 测试覆盖 resolve/guard/拒绝/失败。
+- 验证：build + typecheck，233/233 tests，BDD anchors 4/4；rc 通道发布，`latest`/`next` 不在本步变更。
+
 # Changelog
 
 ## 0.2.27 (2026-12-14)
