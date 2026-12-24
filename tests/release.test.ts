@@ -314,7 +314,10 @@ describe('workspace v3 — environment-resolved directories', () => {
 
   test('registeredWorkspaces resolves v3 environments, keeps legacy path, filters failures', () => {
     const mapped = registeredWorkspaces(ctx as never)
-    assert.deepEqual(mapped?.map((workspace) => workspace.path), ['C:/ws-v3-a', 'C:/ws-v3-b', 'C:/ws-legacy-wins'])
+    assert.deepEqual(
+      mapped?.map((workspace) => workspace.path),
+      ['C:/ws-v3-a', 'C:/ws-v3-b', 'C:/ws-legacy-wins'],
+    )
   })
 
   test('resolveWorkspaceDir routes a session to the mainDirectory of its default environment', () => {
@@ -350,7 +353,11 @@ describe('workspace v3 — environment-resolved directories', () => {
         return name === 'workspaceRegistry'
           ? {
               list: () => [{ defaultEnvironmentId: 'env-gone', sessionIds: ['s1'] }],
-              environments: { mainDirectory() { throw new Error('environment is gone') } },
+              environments: {
+                mainDirectory() {
+                  throw new Error('environment is gone')
+                },
+              },
             }
           : undefined
       },
