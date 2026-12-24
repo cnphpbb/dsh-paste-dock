@@ -23,6 +23,7 @@ import {
   savePasteTo,
   resolveWorkspaceDir,
   isRegisteredWorkspace,
+  registeredWorkspaces,
   assertPasteSize,
   sanitizeLabel,
   resolveMaxBytes,
@@ -286,6 +287,76 @@ describe('resolveWorkspaceDir — strict session→workspace routing (no silent 
   test('no workspaces → undefined; no registry → undefined (caller reports it)', () => {
     assert.equal(resolveWorkspaceDir(ctxWith([]), 's1'), undefined)
     assert.equal(resolveWorkspaceDir({ get: () => undefined }, 's1'), undefined)
+  })
+})
+
+describe('workspace v3 — environment-resolved directories', () => {
+  const v3Registry = {
+    list: () => [
+      { defaultEnvironmentId: 'env-a', sessionIds: ['s1', 's2'] },
+      { defaultEnvironmentId: 'env-b', sessionIds: ['s3'] },
+      { defaultEnvironmentId: 'env-missing', sessionIds: ['s9'] },
+      { path: 'C:/ws-legacy-wins', defaultEnvironmentId: 'env-b', sessionIds: ['s4'] },
+    ],
+    environments: {
+      mainDirectory(id: string) {
+        if (id === 'env-a') return 'C:/ws-v3-a'
+        if (id === 'env-b') return 'C:/ws-v3-b'
+        throw new Error('environment is gone')
+      },
+    },
+  }
+  const ctx = {
+    get(name: string) {
+      return name === 'workspaceRegistry' ? v3Registry : undefined
+    },
+  }
+
+  test('registeredWorkspaces resolves v3 environments, keeps legacy path, filters failures', () => {
+    const mapped = registeredWorkspaces(ctx as never)
+    assert.deepEqual(mapped?.map((workspace) => workspace.path), ['C:/ws-v3-a', 'C:/ws-v3-b', 'C:/ws-legacy-wins'])
+  })
+
+  test('resolveWorkspaceDir routes a session to the mainDirectory of its default environment', () => {
+    assert.equal(resolveWorkspaceDir(ctx as never, 's3'), 'C:/ws-v3-b')
+    assert.equal(resolveWorkspaceDir(ctx as never, 's4'), 'C:/ws-legacy-wins')
+  })
+
+  test('isRegisteredWorkspace accepts a resolved v3 directory and refuses subpaths', () => {
+    const mapped = registeredWorkspaces(ctx as never) ?? []
+    assert.equal(isRegisteredWorkspace('C:/ws-v3-a', mapped), true)
+    assert.equal(isRegisteredWorkspace('C:/ws-v3-a/nested', mapped), false)
+    assert.equal(isRegisteredWorkspace('C:/ws-v3-missing', mapped), false)
+  })
+
+  test('refusal names resolved v3 folders without leaking their absolute paths', () => {
+    try {
+      resolveWorkspaceDir(ctx as never, 'nobody')
+      assert.fail('expected an unknown session to be refused')
+    } catch (error) {
+      assert.ok(error instanceof Error)
+      assert.match(error.message, /nobody/)
+      assert.match(error.message, /ws-v3-a/)
+      assert.match(error.message, /ws-v3-b/)
+      assert.match(error.message, /ws-legacy-wins/)
+      assert.doesNotMatch(error.message, /[A-Za-z]:[\\/]/)
+      assert.match(error.message, /How to fix/i)
+    }
+  })
+
+  test('all v3 resolutions failing leaves no workspace instead of a synthetic path', () => {
+    const broken = {
+      get(name: string) {
+        return name === 'workspaceRegistry'
+          ? {
+              list: () => [{ defaultEnvironmentId: 'env-gone', sessionIds: ['s1'] }],
+              environments: { mainDirectory() { throw new Error('environment is gone') } },
+            }
+          : undefined
+      },
+    }
+    assert.deepEqual(registeredWorkspaces(broken as never), [])
+    assert.equal(resolveWorkspaceDir(broken as never, 's1'), undefined)
   })
 })
 
@@ -2845,10 +2916,10 @@ describe('V16 · 0.2.8 — the boot probe never takes activation down (0.3 regis
       engines: { dsh: string }
       peerDependencies: Record<string, string>
     }
-    assert.equal(pkg.engines.dsh, '>=0.1.0-rc.2 <0.4.0-0', 'the upper bound must cover 0.3.x')
+    assert.equal(pkg.engines.dsh, '>=0.1.0-rc.2 <0.5.0-0', 'the upper bound must cover 0.4.x')
     assert.equal(
       pkg.peerDependencies['@deepseek-ai/dsh-tools'],
-      '>=0.1.0-rc.2 <0.4.0-0',
+      '>=0.1.0-rc.2 <0.5.0-0',
       'the peer range the loader also reads',
     )
   })

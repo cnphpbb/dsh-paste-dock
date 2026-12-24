@@ -470,9 +470,35 @@ export async function savePasteTo(workspaceDir, text, now = new Date(), maxBytes
     };
 }
 /** The registered workspaces, or undefined when the host exposes no registry. */
-function registeredWorkspaces(ctx) {
+export function registeredWorkspaces(ctx) {
     const registry = ctx.get('workspaceRegistry');
-    return registry?.list();
+    const entries = registry?.list();
+    if (entries === undefined || entries === null)
+        return undefined;
+    const resolved = [];
+    for (const entry of entries) {
+        let path;
+        if (typeof entry.path === 'string' && entry.path !== '') {
+            path = entry.path;
+        }
+        else {
+            const id = entry.defaultEnvironmentId;
+            if (typeof id === 'string' && id !== '') {
+                try {
+                    const dir = registry?.environments?.mainDirectory?.(id);
+                    if (typeof dir === 'string' && dir !== '')
+                        path = dir;
+                }
+                catch {
+                    // An unresolvable v3 environment is not a usable workspace; skip it
+                    // instead of comparing against a synthetic path.
+                }
+            }
+        }
+        if (path !== undefined)
+            resolved.push({ ...entry, path });
+    }
+    return resolved;
 }
 /**
  * Build the refusal error. Deliberately actionable — it states WHY the write was
