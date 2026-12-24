@@ -5,7 +5,7 @@
 # @bdd-anchor: publicPasteRef
 # @bdd-anchor: SavedPasteWireRef
 # @bdd-anchor: wirePasteRef
-# @bdd-hash: d86fb4f109b7
+# @bdd-hash: 266771f64c46
 
 Feature: index
   作为本仓维护者

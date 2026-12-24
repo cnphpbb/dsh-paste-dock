@@ -83,49 +83,65 @@ const ANCHOR_PATTERNS = [
   /^\s*module\.exports\s*=\s*\{/, // handled below as a block, kept for readability
 ];
 
+function pushAnchor(found, seen, name) {
+  if (name && /^[A-Za-z_$][\w$]*$/.test(name) && !seen.has(name)) {
+    seen.add(name);
+    found.push(name);
+  }
+}
+
+function isCommentLine(line) {
+  return !line || line.startsWith('//') || line.startsWith('*') || line.startsWith('/*');
+}
+
+function consumeReexport(line, push) {
+  const m = line.match(/^\s*export\s+(?:type\s+)?\{([^}]*)\}/);
+  if (!m) return false;
+  for (const part of m[1].split(',')) push(part.trim().split(/\s+as\s+/).pop());
+  return true;
+}
+
+function consumeCjs(line, push) {
+  const m = line.match(/^\s*module\.exports\s*=\s*\{([^}]*)\}/);
+  if (!m) return false;
+  for (const part of m[1].split(',')) push(part.trim().split(/\s*:\s*/)[0].split(/\s+/).pop());
+  return true;
+}
+
+function consumeEsm(line, push) {
+  const m = line.match(/^\s*exports\.([A-Za-z_$][\w$]*)\s*=/);
+  if (!m) return false;
+  push(m[1]);
+  return true;
+}
+
+function consumeExportLine(line, push) {
+  return [consumeReexport, consumeCjs, consumeEsm].some((consume) => consume(line, push));
+}
+
+function consumePatterns(line, push) {
+  for (const re of ANCHOR_PATTERNS) {
+    const m = line.match(re);
+    if (m && m[1]) {
+      push(m[1]);
+      return;
+    }
+  }
+}
+
 function extractAnchors(text) {
   const found = [];
   const seen = new Set();
-  const push = (name) => {
-    if (name && /^[A-Za-z_$][\w$]*$/.test(name) && !seen.has(name)) {
-      seen.add(name);
-      found.push(name);
-    }
-  };
-  const lines = text.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i].trim();
-    if (!line || line.startsWith('//') || line.startsWith('*') || line.startsWith('/*')) continue;
-
-    // export { a, b as c } / export type { X }
-    const reexport = line.match(/^\s*export\s+(?:type\s+)?\{([^}]*)\}/);
-    if (reexport) {
-      for (const part of reexport[1].split(',')) push(part.trim().split(/\s+as\s+/).pop());
-      continue;
-    }
-    // module.exports = { a, b }  /  exports.a = ...
-    const cjs = line.match(/^\s*module\.exports\s*=\s*\{([^}]*)\}/);
-    if (cjs) {
-      for (const part of cjs[1].split(',')) push(part.trim().split(/\s*:\s*/)[0].split(/\s+/).pop());
-      continue;
-    }
-    const esm = line.match(/^\s*exports\.([A-Za-z_$][\w$]*)\s*=/);
-    if (esm) {
-      push(esm[1]);
-      continue;
-    }
-    for (const re of ANCHOR_PATTERNS) {
-      const m = line.match(re);
-      if (m && m[1]) {
-        push(m[1]);
-        break;
-      }
-    }
+  const push = (name) => pushAnchor(found, seen, name);
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (isCommentLine(line)) continue;
+    if (consumeExportLine(line, push)) continue;
+    consumePatterns(line, push);
   }
   if (found.length === 0) found.push('module');
   return found.slice(0, 6);
 }
-
 function mirrorOf(src) {
   return `bdd/${src.replace(/^src\//, '').replace(/\.[^.]+$/, '')}.feature`;
 }
