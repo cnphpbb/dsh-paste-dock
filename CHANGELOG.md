@@ -1,4 +1,6 @@
-## 0.2.28-rc.2 (2026-12-24)
+## 0.2.28-rc.3 (2026-12-24)
+
+**rc.3：重构 `scripts/gen-bdd-shadow.mjs` 与 `scripts/release-slice.mjs` 的超限复杂度并通过 metrics 门禁；rc.2 tag 因既有指标债务未发布，rc.1 因 Prettier 门禁未发布，均不重用。**
 
 **rc.2：修复发布门禁 Prettier 格式（仅测试代码排版）；rc.1 的 tag 因门禁失败未发布，不重用。**
 
