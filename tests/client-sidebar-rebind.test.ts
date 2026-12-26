@@ -15,7 +15,9 @@ interface SharedApi {
 }
 
 const hint = (await import(new URL('../src/client/hint.ts', import.meta.url).href)) as HintApi
-const { shared } = (await import(new URL('../src/client/shared.ts', import.meta.url).href)) as SharedApi
+const { shared } = (await import(
+  new URL('../src/client/shared.ts', import.meta.url).href
+)) as SharedApi
 
 describe('betterSidebar service replacement — live reference', () => {
   test('adopt replaces the live service, null clears it, and the ever-adopted latch stays set', () => {
@@ -36,7 +38,11 @@ describe('betterSidebar service replacement — live reference', () => {
 
       hint.adoptBetterSidebar(null)
       assert.equal(shared.betterSidebarService, null, 'withdrawal clears the live reference')
-      assert.equal(shared.betterSidebarEverAdopted, true, 'latch is never cleared (hint stays quiet)')
+      assert.equal(
+        shared.betterSidebarEverAdopted,
+        true,
+        'latch is never cleared (hint stays quiet)',
+      )
 
       hint.adoptBetterSidebar(svc2)
       assert.equal(shared.betterSidebarService, svc2, 're-arrival after withdrawal rebinds')

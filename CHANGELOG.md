@@ -1,3 +1,10 @@
+## 0.2.28 (2026-12-26)
+
+**0.2.28-rc.3 转正式，并补 better-sidebar 注入作用域清理护栏。**
+
+- 正式版携带 rc.3 的 DSH 0.4.0-alpha.1 v3 workspace 注册表适配、宿主上界 `<0.5.0-0` 与发布脚本复杂度/格式修复。
+- 测试：新增 `tests/client-sidebar-rebind.test.ts` 与 `tests/release.test.ts` 静态/运行时护栏——`index.ts` 必须经 `ctx.inject` 订阅 betterSidebar，服务替换/清空时更新共享的 live 引用，并返回清理函数清空引用；ever-adopted 闩锁保持置位。
+
 ## 0.2.28-rc.3 (2026-12-24)
 
 **rc.3：重构 `scripts/gen-bdd-shadow.mjs` 与 `scripts/release-slice.mjs` 的超限复杂度并通过 metrics 门禁；rc.2 tag 因既有指标债务未发布，rc.1 因 Prettier 门禁未发布，均不重用。**
