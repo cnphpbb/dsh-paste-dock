@@ -2931,3 +2931,36 @@ describe('V16 · 0.2.8 — the boot probe never takes activation down (0.3 regis
     )
   })
 })
+
+
+describe('V17 · better-sidebar service replacement — inject scope cleanup', () => {
+  const from = (src: string, marker: string, span = 900) => {
+    const start = src.indexOf(marker)
+    assert.ok(start >= 0, `${marker} must exist in src/client.js`)
+    return src.slice(start, start + span)
+  }
+
+  test('index.ts subscribes through ctx.inject and returns a cleanup that clears the live service', () => {
+    const src = readClient()
+    const at = src.indexOf("ctx.inject(['betterSidebar'], (sidebarCtx: any) => {")
+    assert.ok(at >= 0, 'ctx.inject betterSidebar scope callback must exist')
+    const block = src.slice(at, at + 260)
+    assert.match(block, /adoptBetterSidebar\(sidebarCtx\.get\('betterSidebar'\) \?\? null\)/, 'adopts the service from the inject scope')
+    assert.match(block, /return \(\) => adoptBetterSidebar\(null\)/, 'returns a cleanup so withdrawal clears the live reference')
+    assert.doesNotMatch(src, /ctx\.effect\([^\n]*adoptBetterSidebar/, 'service adoption must not be bound to the plugin root effect')
+  })
+
+  test('adoptBetterSidebar replaces/clears shared.betterSidebarService; the dock reads the live field', () => {
+    const src = readClient()
+    const adopt = from(src, 'function adoptBetterSidebar', 700)
+    assert.match(adopt, /if \(service !== null\) shared\.betterSidebarEverAdopted = true/, 'only a real service latches')
+    assert.match(adopt, /shared\.betterSidebarService = service/, 'the live reference is replaced on every arrival (null clears it)')
+    assert.match(
+      from(src, 'function apply(ctx: any)', 2600),
+      /ctx\.effect\(\(\) => \(\) => \{[\s\S]*?shared\.betterSidebarService = null/,
+      'plugin unload clears the captured service',
+    )
+    const dock = readFileSync(join(PKG_ROOT, 'src', 'client', 'dock.ts'), 'utf8')
+    assert.match(dock, /const service = shared\.betterSidebarService as /, 'dock reads the live reference at call time, not a captured one')
+  })
+})
