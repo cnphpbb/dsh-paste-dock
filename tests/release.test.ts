@@ -290,6 +290,150 @@ describe('resolveWorkspaceDir — strict session→workspace routing (no silent 
   })
 })
 
+describe('workspace registry class instances — prototype getters & unindexed sessions', () => {
+  // Mirrors the host's Workspace class: `path`, `sessionIds` and
+  // `defaultEnvironmentId` live on the PROTOTYPE as getters (so object spread
+  // drops them), `sessionIds` filters out sessions not yet indexed by the host,
+  // while `accounts()` checks the unfiltered record like WorkspaceRegistry's
+  // own resolveBySession() does.
+  class HostWorkspaceLike {
+    private readonly record: {
+      path?: string
+      defaultEnvironmentId?: string
+      sessionIds: string[]
+    }
+    private readonly indexed: (id: string) => boolean
+
+    constructor(
+      record: { path?: string; defaultEnvironmentId?: string; sessionIds: string[] },
+      indexed: (id: string) => boolean = () => true,
+    ) {
+      this.record = record
+      this.indexed = indexed
+    }
+
+    get path(): string | undefined {
+      return this.record.path
+    }
+
+    get defaultEnvironmentId(): string | undefined {
+      return this.record.defaultEnvironmentId
+    }
+
+    get sessionIds(): readonly string[] {
+      return this.record.sessionIds.filter((id) => this.indexed(id))
+    }
+
+    accounts(sessionId: string): boolean {
+      return this.record.sessionIds.includes(sessionId)
+    }
+  }
+
+  const ctxWithRegistry = (registry: unknown) => ({
+    get(name: string) {
+      return name === 'workspaceRegistry' ? registry : undefined
+    },
+  })
+
+  test('registeredWorkspaces materializes prototype sessionIds as own arrays', () => {
+    const wsA = new HostWorkspaceLike({ path: 'C:/ws-a', sessionIds: ['s1', 's2'] })
+    const wsB = new HostWorkspaceLike({ path: 'C:/ws-b', sessionIds: ['s3'] })
+    const ctx = ctxWithRegistry({ list: () => [wsA, wsB] })
+
+    const mapped = registeredWorkspaces(ctx as never)
+    assert.deepEqual(
+      mapped?.map((workspace) => workspace.sessionIds),
+      [['s1', 's2'], ['s3']],
+    )
+    for (const workspace of mapped ?? []) {
+      assert.equal(Object.hasOwn(workspace, 'sessionIds'), true)
+    }
+    assert.equal(resolveWorkspaceDir(ctx as never, 's2'), 'C:/ws-a')
+  })
+
+  test('unknown session produces a readable refusal instead of a TypeError', () => {
+    const wsA = new HostWorkspaceLike({ path: 'C:/ws-a', sessionIds: ['s1'] })
+    const ctx = ctxWithRegistry({ list: () => [wsA] })
+
+    assert.throws(
+      () => resolveWorkspaceDir(ctx as never, 'nobody'),
+      (err) =>
+        err instanceof Error &&
+        /refusing to save/i.test(err.message) &&
+        /\bws-a\b/.test(err.message),
+    )
+  })
+
+  test('resolveBySession covers sessions missing from the filtered sessionIds getter', () => {
+    const wsA = new HostWorkspaceLike(
+      { path: 'C:/ws-a', sessionIds: ['s1', 's-new'] },
+      (id) => id !== 's-new',
+    )
+    const wsB = new HostWorkspaceLike({ path: 'C:/ws-b', sessionIds: ['s3'] })
+    const all = [wsA, wsB]
+    const ctx = ctxWithRegistry({
+      list: () => all,
+      resolveBySession: (sessionId: string) => all.find((w) => w.accounts(sessionId)),
+    })
+
+    assert.deepEqual(
+      registeredWorkspaces(ctx as never)?.map((workspace) => workspace.sessionIds),
+      [['s1'], ['s3']],
+    )
+    assert.equal(resolveWorkspaceDir(ctx as never, 's-new'), 'C:/ws-a')
+  })
+
+  test('falls back to sessionIds when resolveBySession is absent or returns undefined', () => {
+    const wsA = new HostWorkspaceLike({ path: 'C:/ws-a', sessionIds: ['s1'] })
+    const base = { list: () => [wsA] }
+    assert.equal(resolveWorkspaceDir(ctxWithRegistry(base) as never, 's1'), 'C:/ws-a')
+
+    const withMiss = { ...base, resolveBySession: () => undefined }
+    assert.equal(resolveWorkspaceDir(ctxWithRegistry(withMiss) as never, 's1'), 'C:/ws-a')
+    assert.throws(
+      () => resolveWorkspaceDir(ctxWithRegistry(withMiss) as never, 'nobody'),
+      /refusing to save/i,
+    )
+  })
+
+  test('resolveBySession resolves v3 defaultEnvironmentId via mainDirectory', () => {
+    const wsA = new HostWorkspaceLike(
+      { defaultEnvironmentId: 'env-1', sessionIds: ['s1', 's-new'] },
+      (id) => id !== 's-new',
+    )
+    const ctx = ctxWithRegistry({
+      list: () => [wsA],
+      resolveBySession: (sessionId: string) => (wsA.accounts(sessionId) ? wsA : undefined),
+      environments: {
+        mainDirectory(id: string) {
+          if (id === 'env-1') return 'C:/ws-v3-main'
+          throw new Error('environment is gone')
+        },
+      },
+    })
+
+    assert.equal(resolveWorkspaceDir(ctx as never, 's-new'), 'C:/ws-v3-main')
+    assert.equal(resolveWorkspaceDir(ctx as never, 's1'), 'C:/ws-v3-main')
+  })
+
+  test('a resolveBySession hit outside list() is never used as a write target', () => {
+    const listed = new HostWorkspaceLike({ path: 'C:/ws-listed', sessionIds: ['s1'] })
+    const rogue = new HostWorkspaceLike({ path: 'C:/ws-rogue', sessionIds: ['s-rogue'] })
+    const ctx = ctxWithRegistry({
+      list: () => [listed],
+      resolveBySession: (sessionId: string) => (rogue.accounts(sessionId) ? rogue : undefined),
+    })
+
+    assert.throws(
+      () => resolveWorkspaceDir(ctx as never, 's-rogue'),
+      (err) =>
+        err instanceof Error &&
+        /refusing to save/i.test(err.message) &&
+        !err.message.includes('ws-rogue'),
+    )
+  })
+})
+
 describe('workspace v3 — environment-resolved directories', () => {
   const v3Registry = {
     list: () => [
