@@ -655,9 +655,28 @@ interface WorkspaceEntryLike {
 
 interface WorkspaceRegistryLike {
   list(): readonly WorkspaceEntryLike[]
+  resolveBySession?(sessionId: string): WorkspaceEntryLike | undefined
   environments?: {
     mainDirectory?(id: string): string
   }
+}
+
+function workspaceEntryPath(
+  registry: WorkspaceRegistryLike | undefined,
+  entry: WorkspaceEntryLike,
+): string | undefined {
+  if (typeof entry.path === 'string' && entry.path !== '') return entry.path
+  const id = entry.defaultEnvironmentId
+  if (typeof id === 'string' && id !== '') {
+    try {
+      const dir = registry?.environments?.mainDirectory?.(id)
+      if (typeof dir === 'string' && dir !== '') return dir
+    } catch {
+      // An unresolvable v3 environment is not a usable workspace; skip it
+      // instead of comparing against a synthetic path.
+    }
+  }
+  return undefined
 }
 
 /** The registered workspaces, or undefined when the host exposes no registry. */
@@ -667,22 +686,15 @@ export function registeredWorkspaces(ctx: Context): WorkspaceLike[] | undefined 
   if (entries === undefined || entries === null) return undefined
   const resolved: WorkspaceLike[] = []
   for (const entry of entries) {
-    let path: string | undefined
-    if (typeof entry.path === 'string' && entry.path !== '') {
-      path = entry.path
-    } else {
-      const id = entry.defaultEnvironmentId
-      if (typeof id === 'string' && id !== '') {
-        try {
-          const dir = registry?.environments?.mainDirectory?.(id)
-          if (typeof dir === 'string' && dir !== '') path = dir
-        } catch {
-          // An unresolvable v3 environment is not a usable workspace; skip it
-          // instead of comparing against a synthetic path.
-        }
-      }
+    const path = workspaceEntryPath(registry, entry)
+    // Materialize own arrays explicitly: host Workspace exposes sessionIds as a
+    // prototype getter, which object spread drops (leaving undefined.includes).
+    if (path !== undefined) {
+      resolved.push({
+        path,
+        sessionIds: Array.isArray(entry.sessionIds) ? [...entry.sessionIds] : [],
+      })
     }
-    if (path !== undefined) resolved.push({ ...entry, path })
   }
   return resolved
 }
@@ -726,9 +738,22 @@ function workspaceRefusal(reason: string, workspaces: WorkspaceLike[], sessionId
  * every "could pick the wrong one" case fails loudly with a recovery hint.
  */
 export function resolveWorkspaceDir(ctx: Context, sessionId?: string): string | undefined {
+  const registry = ctx.get('workspaceRegistry') as WorkspaceRegistryLike | undefined
   const workspaces = registeredWorkspaces(ctx)
   if (workspaces === undefined || workspaces.length === 0) return undefined
   if (sessionId !== undefined) {
+    if (typeof registry?.resolveBySession === 'function') {
+      // Registry lookup checks unfiltered session ownership (covers sessions not
+      // yet indexed by Workspace.sessionIds); accept the hit only when it still
+      // resolves to one of the listed workspaces above.
+      const hit = registry.resolveBySession(sessionId)
+      if (hit !== undefined && hit !== null) {
+        const hitPath = workspaceEntryPath(registry, hit)
+        if (hitPath !== undefined && isRegisteredWorkspace(hitPath, workspaces)) {
+          return hitPath
+        }
+      }
+    }
     const owned = workspaces.find((workspace) => workspace.sessionIds.includes(sessionId))
     if (owned !== undefined) return owned.path
     throw workspaceRefusal(
