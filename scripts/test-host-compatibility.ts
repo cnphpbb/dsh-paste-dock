@@ -8,6 +8,7 @@
 //
 // 适配自 reffer-dsh-plugins/dsh-skills-manager 的同名脚本(执行体换成
 // paste-dock 的探针断言);cordis 钉线规则同其 compat-dependencies.mjs:
+// 0.4.0+ 线宿主依赖 cordis ~4.3.0(cordis-plugin-* ~1.3.0、timer ~1.4.0),
 // 0.1.7+ 线宿主依赖 cordis ~4.0.4,更早线锁 4.0.2——官方 cordis 插件最新版
 // 只接受 ~4.0.4,旧宿主若浮动,HMR 服务不注册,补丁监听直接退出。
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -81,6 +82,7 @@ const peerNames = Object.keys(manifest.peerDependencies).filter((name) =>
 function cordisPin(hostVersion: string): string {
   const [triplet = ''] = hostVersion.split('-')
   const [maj = 0, min = 0, patch = 0] = triplet.split('.').map(Number)
+  if ([maj, min, patch] >= [0, 4, 0]) return '4.3.0'
   return [maj, min, patch] >= [0, 1, 7] ? '4.0.4' : '4.0.2'
 }
 const CORDIS_PLUGIN_PINS: Record<string, Record<string, string>> = {
@@ -97,6 +99,13 @@ const CORDIS_PLUGIN_PINS: Record<string, Record<string, string>> = {
     '@deepseek-ai/cordis-plugin-include': '1.0.9',
     '@deepseek-ai/cordis-plugin-loader': '1.0.5',
     '@deepseek-ai/cordis-plugin-timer': '1.1.6',
+  },
+  '4.3.0': {
+    '@deepseek-ai/cordis-plugin-group': '1.3.0',
+    '@deepseek-ai/cordis-plugin-hmr': '1.3.0',
+    '@deepseek-ai/cordis-plugin-include': '1.3.0',
+    '@deepseek-ai/cordis-plugin-loader': '1.3.0',
+    '@deepseek-ai/cordis-plugin-timer': '1.4.0',
   },
 }
 function hostCordisOverrides(hostVersion: string): Record<string, string> {
@@ -218,6 +227,13 @@ async function stopProcess(child: ChildProcess | undefined): Promise<void> {
     const pid = child.pid
     try {
       process.kill(-pid, 'SIGKILL')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+    }
+    // 宿主以非 detached 子进程启动,不在自己的进程组里,-pid 会 ESRCH;
+    // 再直接杀一次 pid,否则旧宿主流下的管道会让本进程的退出事件循环挂住。
+    try {
+      process.kill(pid, 'SIGKILL')
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
     }

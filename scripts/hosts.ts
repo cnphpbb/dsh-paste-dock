@@ -38,6 +38,9 @@ export const supportedHosts = Object.freeze([
   '0.2.2-rc.1',
   // 0.3.0 line
   '0.3.0-rc.1',
+  // 0.4.0 line
+  '0.4.0-rc.1',
+  '0.4.0-rc.2',
 ])
 export const peerRange = `>=${supportedHosts[0]} <0.5.0-0`
 /** 已实测宿主细胞：仅供 README 展示 / 矩阵脚本，不再下发给 peer。 */
